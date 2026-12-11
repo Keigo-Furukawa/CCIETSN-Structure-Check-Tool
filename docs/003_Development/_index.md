@@ -66,6 +66,8 @@ src/data/device-defaults.json
 
 `npm run build:csp` はCSP+ ZIP内の画像を抽出し、`public/csp/img/` に配置します。画像が取得できた場合は、`public/csp/csp-index.json` の `image` に画像パスが設定され、機器パレットで表示されます。
 
+MX-R（MXR300-16/32/64、MXR500-128/256）もCSP+から取り込みます。機器種別「MXコントローラ」は `マスタ局専用ユニット` に正規化され、GX Works3 CSVの取り込み・出力でCSP+の分類・画像・リンク点数を使用します。パレットでは従来どおり「MXコントローラ」欄に表示し、CSP機器一覧には重複表示しません。MX-Rの機器デフォルト値は手動で調整しているため、CSP+取り込み後も `device-defaults.csv` のMX-R行は変更しないでください。
+
 **機器のデフォルト値をカスタマイズする場合：**  
 機器デフォルト値一覧（`public/data/device-defaults.csv`）を編集後、再度 `npm run build:device-defaults` を実行してください。
 
@@ -88,6 +90,7 @@ npm run test:e2e -- --grep "MXR"
 ---
 
 ## テストケースの追加
+
 
 ### Fixturesフォルダ
 テストケースは `tests/fixtures/` に JSON ファイルとして保存されます。

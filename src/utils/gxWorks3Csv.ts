@@ -14,7 +14,7 @@ import { isMXR } from './mxrSupport';
 import { getPortType } from './portTypeDict';
 
 // CSP+ インデックスに無いマスタ局専用機器・汎用局は、パレットと同じ public/devices の画像を使う。
-const paletteOnlyImagePattern = /^(MXR\d|MXF\d|RD78G|FX5-\d+SSC-G$|generic-(master|local|remote)$)/;
+const paletteOnlyImagePattern = /^(MXF\d|RD78G|FX5-\d+SSC-G$|generic-(master|local|remote)$)/;
 
 const getImageUrl = (deviceId: string, profile: CspDeviceSummary | undefined) => {
   const image = profile?.image ?? (paletteOnlyImagePattern.test(deviceId) ? `devices/${deviceId}.bmp` : undefined);
@@ -83,9 +83,10 @@ const classPrefix = 'CC-Link IE TSN Class ';
 const genericStationModels = { local: '汎用ローカル局', remote: '汎用リモート局' } as const;
 
 function getModelName(data: FlowNodeData) {
-  const name = (data.modelName || data.label)?.trim();
   const stationType = data.stationType;
-  if ((stationType === 'local' || stationType === 'remote')
+  const isLocalOrRemote = stationType === 'local' || stationType === 'remote';
+  const name = (data.modelName || (isLocalOrRemote ? data.label : undefined))?.trim();
+  if (isLocalOrRemote
     && (name === `generic-${stationType}` || name === genericStationModels[stationType])) {
     return genericStationModels[stationType];
   }
@@ -225,7 +226,8 @@ export function parseGxWorks3Csv(bytes: ArrayBuffer, profiles: CspDeviceSummary[
     throw new Error('GX Works3のCC-Link IE TSN局一覧CSVではありません。');
   }
 
-  const masterModel = getModelName({ label: metadata.get('[MasterStation]') ?? '', stationType: 'master' });
+  const masterModelName = metadata.get('[MasterStation]') ?? '';
+  const masterModel = getModelName({ label: masterModelName, modelName: masterModelName, stationType: 'master' });
   const mode = metadata.get('[Mode]');
   const communicationMode = (['unicast', 'multicast'] as const).find(value => modeLabels[value] === mode);
   if (!communicationMode) {
