@@ -445,6 +445,48 @@ async function writeIndex(index) {
   await fsp.writeFile(INDEX_PATH, JSON.stringify(index, null, 2));
 }
 
+function keepPreferredTsnImages(devices) {
+  const byModel = new Map();
+  for (const device of devices) {
+    if (device.commIfTypeId !== 'CCLinkIETSN') continue;
+    const profiles = byModel.get(device.modelName) || [];
+    profiles.push(device);
+    byModel.set(device.modelName, profiles);
+  }
+
+  const preferredIds = new Set();
+  const jaRegex = /(^|[_-])ja([._-]|$)/i;
+  for (const profiles of byModel.values()) {
+    const preferred = profiles.find(device => jaRegex.test(device.id)) || profiles[0];
+    preferredIds.add(preferred.id);
+  }
+
+  let removedReferences = 0;
+  for (const device of devices) {
+    if (device.commIfTypeId === 'CCLinkIETSN' && !preferredIds.has(device.id) && device.image) {
+      delete device.image;
+      removedReferences++;
+    }
+  }
+  return removedReferences;
+}
+
+async function removeUnreferencedImages(devices) {
+  const referencedImages = new Set(devices.map(device => device.image).filter(Boolean));
+  const files = await fsp.readdir(PUB_IMG_DIR, { withFileTypes: true }).catch(err => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  let removedFiles = 0;
+  for (const file of files) {
+    if (!file.isFile() || !/\.(png|bmp|ico)$/i.test(file.name)) continue;
+    if (referencedImages.has(`csp/img/${file.name}`)) continue;
+    await fsp.unlink(path.join(PUB_IMG_DIR, file.name));
+    removedFiles++;
+  }
+  return removedFiles;
+}
+
 async function main() {
   const pruneNonTsn = process.argv.includes('--prune-non-tsn');
   const t0 = Date.now();
@@ -545,7 +587,10 @@ async function main() {
     index.devices = index.devices.filter(d => acceptedIds.has(d.id));
     log('prune-non-tsn applied. devices before:', before, 'after:', index.devices.length);
   }
+  const removedReferences = keepPreferredTsnImages(index.devices);
   await writeIndex(index);
+  const removedImages = await removeUnreferencedImages(index.devices);
+  log('unused TSN profile images removed:', removedReferences, 'image files removed:', removedImages);
   const ms = Date.now() - t0;
   log('done. wrote', path.relative(ROOT, INDEX_PATH), 'and images under', path.relative(ROOT, PUB_IMG_DIR), 'elapsed(ms):', ms);
 }
